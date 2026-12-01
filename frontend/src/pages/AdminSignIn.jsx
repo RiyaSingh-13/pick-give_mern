@@ -1,5 +1,5 @@
 // frontend/src/pages/AdminSignIn.jsx
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Mail, Lock } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { api } from '../services/api';
@@ -25,27 +25,38 @@ export function AdminSignIn({ setIsAdminLoggedIn, navigateTo }) {
       .catch(() => setBackendStatus('offline'));
   }, []);
 
-  const handleSubmit = async (e) => {
-    if (e) e.preventDefault();
+  const completeAdminSignIn = (data) => {
+    const { token, user } = data || {};
+
+    if (user?.role !== 'Admin') {
+      setError('Access denied. This portal is restricted to system administrators.');
+      return;
+    }
+
+    if (!token) {
+      setError('Sign-in response did not include an authentication token. Please try again.');
+      return;
+    }
+
+    localStorage.setItem('token', token);
+    setSuccess(true);
+    setTimeout(() => {
+      setIsAdminLoggedIn(true);
+    }, 1000);
+  };
+
+  const handleAdminSignIn = async (loginEmail, loginPassword) => {
     setError('');
     setSuccess(false);
     setLoading(true);
 
     try {
-      const res = await api.login(email, password);
+      const res = await api.login(loginEmail, loginPassword);
+      const data = await res.json();
 
       if (res.ok) {
-        const user = await res.json();
-        if (user.role === 'Admin') {
-          setSuccess(true);
-          setTimeout(() => {
-            setIsAdminLoggedIn(true);
-          }, 1000);
-        } else {
-          setError('Access denied. This portal is restricted to system administrators.');
-        }
+        completeAdminSignIn(data);
       } else {
-        const data = await res.json();
         setError(data.error || 'Authentication failed. Please verify your credentials.');
       }
     } catch (err) {
@@ -56,36 +67,17 @@ export function AdminSignIn({ setIsAdminLoggedIn, navigateTo }) {
     }
   };
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    handleAdminSignIn(email, password);
+  };
+
   const handleDemoSignIn = async () => {
-    setEmail('admin@gmail.com');
-    setPassword('admin123');
-    setError('');
-    setSuccess(false);
-    setLoading(true);
-
-    try {
-      const res = await api.login('admin@gmail.com', 'admin123');
-
-      if (res.ok) {
-        const user = await res.json();
-        if (user.role === 'Admin') {
-          setSuccess(true);
-          setTimeout(() => {
-            setIsAdminLoggedIn(true);
-          }, 1000);
-        } else {
-          setError('Access denied. Admin role not found.');
-        }
-      } else {
-        const data = await res.json();
-        setError(data.error || 'Authentication failed.');
-      }
-    } catch (err) {
-      console.error('Demo Sign In Error:', err);
-      setError('Server connection error.');
-    } finally {
-      setLoading(false);
-    }
+    const demoEmail = 'admin@gmail.com';
+    const demoPassword = 'admin123';
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    await handleAdminSignIn(demoEmail, demoPassword);
   };
 
   return (
